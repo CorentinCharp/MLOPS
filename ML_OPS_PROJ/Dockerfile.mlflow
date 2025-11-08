@@ -1,0 +1,56 @@
+FROM python:3.9-slim
+
+# Install system dependencies
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends \
+    build-essential \
+    libpq-dev \
+    curl \
+    postgresql-client \
+    && apt-get clean \
+    && rm -rf /var/lib/apt/lists/*
+
+# Install uv and set up virtual environment
+RUN pip install uv
+RUN uv venv /venv
+ENV PATH="/venv/bin:$PATH"
+
+# Install MLflow and other required dependencies
+COPY requirements.txt /tmp/requirements.txt
+RUN uv pip install --system --no-cache-dir -r /tmp/requirements.txt
+
+# Create a non-root user
+RUN useradd -m -u 1000 mlflow
+
+# Set working directory
+WORKDIR /mlflow
+
+# Add initialization script
+RUN echo '#!/bin/sh\n\
+until PGPASSWORD=$POSTGRES_PASSWORD psql -h postgres -U $POSTGRES_USER -d postgres -c "\q"; do\n\
+  >&2 echo "Postgres is unavailable - sleeping"\n\
+  sleep 1\n\
+done\n\
+PGPASSWORD=$POSTGRES_PASSWORD psql -h postgres -U $POSTGRES_USER -d postgres -c "CREATE DATABASE mlflow;" || true\n\
+exec mlflow server \\\n\
+  --backend-store-uri postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/mlflow \\\n\
+  --default-artifact-root s3://mlflow/ \\\n\
+  --host 0.0.0.0' > /mlflow/init.sh
+
+RUN chmod +x /mlflow/init.sh
+USER mlflow
+ENTRYPOINT ["/mlflow/init.sh"]
+
+# Expose the default MLflow port
+EXPOSE 5000
+
+
+
+
+# FROM python:3.9-slim
+
+# # Install MLflow and required dependencies for S3 and Postgres
+# RUN pip install mlflow boto3 psycopg2-binary
+
+# # Expose the default MLflow port
+# EXPOSE 5000

@@ -1,0 +1,22 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.venv/
+venv/
+
+# Environment
+.env
+
+# Data directories (large files)
+data/
+mlruns/
+mlflow/
+
+# IDE files
+.idea/
+.vscode/
+
+# Ignore Airflow logs
+logs/
